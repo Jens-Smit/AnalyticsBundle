@@ -351,7 +351,7 @@ final class PageViewRecorderTest extends TestCase
                 $captured = $pageView;
             });
 
-        $geoResolver = new class() extends GeoIpResolver {
+        $geoResolver = new class extends GeoIpResolver {
             public function resolve(?string $ip): array
             {
                 return ['country' => 'DE', 'region' => 'BY', 'city' => 'Munich'];
