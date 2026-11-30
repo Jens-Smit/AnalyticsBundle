@@ -6,7 +6,7 @@ Alle nennenswerten Änderungen an diesem Projekt werden in dieser Datei dokument
 
 ### Hinzugefügt
 
-- Optionale Geodaten-Erfassung: Mit `record_geodata: true` und `geoip_database_path` werden je Seitenaufruf ISO-Ländercode (`country_code`), Regionscode (`region`) und Stadtname (`city`) aus der Client-IP aufgelöst, und zwar vor der IP-Kürzung. Nie gespeichert werden Koordinaten, Postleitzahlen oder die IP selbst. Benötigt `ext-maxminddb` oder `maxminddb/reader` (Composer-Suggest); ohne Reader bleibt die Erfassung funktionsfähig, Geofelder bleiben leer. Neue Spalten in `jenssmit_page_view`, aufgelöst durch den neuen `GeoIpResolver`.
+- Optionale Geodaten-Erfassung: Mit `record_geodata: true` und `geoip_database_path` werden je Seitenaufruf ISO-Ländercode (`country_code`), Regionscode (`region`) und Stadtname (`city`) aus der Client-IP aufgelöst, und zwar vor der IP-Kürzung. Nie gespeichert werden Koordinaten, Postleitzahlen oder die IP selbst. Benötigt `ext-maxminddb` oder `maxmind-db/reader` (Composer-Suggest); ohne Reader bleibt die Erfassung funktionsfähig, Geofelder bleiben leer. Neue Spalten in `jenssmit_page_view`, aufgelöst durch den neuen `GeoIpResolver`.
 - Neuer Report `GET /analytics/stats/countries` (Länderverteilung, SQL-aggregiert, mandantenbezogen); `country_code`, `region` und `city` sind gruppierbare Spalten; `countries` ist im CSV-/JSON-Export (`report=countries`) verfügbar.
 - Ausführliche Beschreibung des Bundles im README (Ablauf von Erfassung, Minimierung, Pseudonymisierung, Mandantentrennung, Aggregation, Auswertung und Lebenszyklus) inklusive Dedicated-Section zur Geodaten-Erfassung.
 

@@ -10,7 +10,7 @@ namespace Jenssmit\AnalyticsBundle\Service;
  *
  * Als Datenquelle dient eine MaxMind-Datenbank (.mmdb), gelesen über
  * die MaxMind Db Reader-Erweiterung (ext-maxminddb) oder das Paket
- * maxminddb/reader. Ohne installierten Reader oder ohne konfigurierten
+ * maxmind-db/reader. Ohne installierten Reader oder ohne konfigurierten
  * Datenbank-Pfad liefert der Resolver nur Nullwerte und blockiert
  * die Erfassung nicht.
  */

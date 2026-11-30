@@ -28,7 +28,7 @@ Datensparsamkeit bleibt gewahrt:
 - Ohne `record_geodata` (Standard) findet keine GeoIP-Auflösung statt; der `GeoIpResolver` liefert dann Nullwerte und der Recorder ruft ihn nicht auf.
 - Ist `record_geodata` aktiviert, erzwingt die Konfiguration einen `geoip_database_path`; fehlt die Datenbank oder der Reader, bleibt die Erfassung funktionsfähig, nur die Geofelder bleiben leer.
 
-Benötigt wird die PHP-Erweiterung `ext-maxminddb` oder das Paket `maxminddb/reader` (Composer-Suggest). Die Spalten werden vom `analytics:install`-Befehl angelegt; Bestandsinstallationen ergänzen sie über die orm/schema-Integration oder ein eigenes `ALTER TABLE`:
+Benötigt wird die PHP-Erweiterung `ext-maxminddb` oder das Paket `maxmind-db/reader` (Composer-Suggest). Die Spalten werden vom `analytics:install`-Befehl angelegt; Bestandsinstallationen ergänzen sie über die orm/schema-Integration oder ein eigenes `ALTER TABLE`:
 
 ```sql
 ALTER TABLE jenssmit_page_view
@@ -173,7 +173,7 @@ jenssmit_analytics:
     # der Client-IP aufgelöst, bevor die IP gekürzt wird. Koordinaten
     # und Postleitzahlen werden nie gespeichert. Benötigt eine
     # MaxMind-Datenbank (.mmdb) sowie ext-maxminddb oder das Paket
-    # maxminddb/reader.
+    # maxmind-db/reader.
     record_geodata: false
 
     # Pfad zur MaxMind GeoIP2/GeoLite2-Datenbank. Pflicht, wenn

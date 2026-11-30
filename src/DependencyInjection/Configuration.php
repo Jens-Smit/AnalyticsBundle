@@ -122,7 +122,7 @@ final class Configuration implements ConfigurationInterface
                 ->end()
                 ->scalarNode('geoip_database_path')
                     ->defaultNull()
-                    ->info('Pfad zu einer MaxMind GeoIP2/GeoLite2-Datenbank (.mmdb). Pflicht, wenn record_geodata aktiviert ist; benötigt ext-maxminddb oder maxminddb/reader.')
+                    ->info('Pfad zu einer MaxMind GeoIP2/GeoLite2-Datenbank (.mmdb). Pflicht, wenn record_geodata aktiviert ist; benötigt ext-maxminddb oder maxmind-db/reader.')
                 ->end()
                 ->arrayNode('campaign_allowlist')
                     ->defaultValue([])
