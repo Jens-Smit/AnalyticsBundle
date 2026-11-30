@@ -172,4 +172,25 @@ final class ConfigurationTest extends TestCase
         self::assertSame(60, $config['report_cache_ttl']);
         self::assertSame(90, $config['max_report_days']);
     }
+
+    public function testGeodataRequiresDatabasePathWhenEnabled(): void
+    {
+        $config = $this->minimalConfig();
+        $config['record_geodata'] = false;
+
+        self::assertFalse($this->process([$config])['record_geodata']);
+        self::assertNull($this->process([$config])['geoip_database_path']);
+
+        $config['record_geodata'] = true;
+        $config['geoip_database_path'] = '/var/lib/geoip/GeoLite2-City.mmdb';
+
+        $processed = $this->process([$config]);
+        self::assertTrue($processed['record_geodata']);
+        self::assertSame('/var/lib/geoip/GeoLite2-City.mmdb', $processed['geoip_database_path']);
+
+        unset($config['geoip_database_path']);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->process([$config]);
+    }
 }

@@ -22,7 +22,7 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 #[Route('/stats')]
 final class StatsController
 {
-    private const EXPORT_REPORTS = ['summary', 'timeseries', 'top-pages', 'referrers', 'browsers', 'devices', 'sources', 'events'];
+    private const EXPORT_REPORTS = ['summary', 'timeseries', 'top-pages', 'referrers', 'browsers', 'devices', 'sources', 'countries', 'events'];
 
     public function __construct(
         private readonly StatsService $stats,
@@ -103,6 +103,17 @@ final class StatsController
         ));
     }
 
+    #[Route('/countries', name: 'jenssmit_analytics_stats_countries', methods: ['GET'])]
+    public function countries(Request $request): JsonResponse
+    {
+        $this->assertAccess();
+
+        return new JsonResponse($this->stats->countries(
+            $this->limitParam($request),
+            $this->daysParam($request)
+        ));
+    }
+
     #[Route('/events', name: 'jenssmit_analytics_stats_events', methods: ['GET'])]
     public function events(Request $request): JsonResponse
     {
@@ -147,6 +158,7 @@ final class StatsController
             'browsers' => $this->stats->browsers($limit, $days),
             'devices' => $this->stats->devices($limit, $days),
             'sources' => $this->stats->sources($limit, $days),
+            'countries' => $this->stats->countries($limit, $days),
             'events' => $this->stats->events($limit, $days),
         };
 

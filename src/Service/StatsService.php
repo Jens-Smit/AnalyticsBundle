@@ -150,6 +150,18 @@ final class StatsService
     }
 
     /**
+     * Länderverteilung eines Mandanten, SQL-aggregiert. Liefert nur
+     * dann sinnvolle Einträge, wenn record_geodata aktiviert wurde;
+     * Aufrufe ohne Geodaten erscheinen als "Unbekannt".
+     *
+     * @return array<string, mixed>
+     */
+    public function countries(int $limit = 10, int $days = 30): array
+    {
+        return $this->group('countries', 'country_code', 'Unbekannt', $limit, $days);
+    }
+
+    /**
      * Häufigste Custom Events eines Mandanten, SQL-aggregiert.
      *
      * @return array<string, mixed>

@@ -18,6 +18,7 @@ use Jenssmit\AnalyticsBundle\Service\CollectRequestGuard;
 use Jenssmit\AnalyticsBundle\Service\CampaignParameterNormalizer;
 use Jenssmit\AnalyticsBundle\Service\EventNameValidator;
 use Jenssmit\AnalyticsBundle\Service\EventValueNormalizer;
+use Jenssmit\AnalyticsBundle\Service\GeoIpResolver;
 use Jenssmit\AnalyticsBundle\Service\IpAnonymizer;
 use Jenssmit\AnalyticsBundle\Service\PageViewRecorder;
 use Jenssmit\AnalyticsBundle\Service\PathNormalizer;
@@ -47,6 +48,8 @@ return static function (ContainerConfigurator $container): void {
     $services->set(SystemClock::class);
     $services->set(EventNameValidator::class);
     $services->set(EventValueNormalizer::class);
+    $services->set(GeoIpResolver::class)
+        ->arg('$databasePath', '%jenssmit_analytics.geoip_database_path%');
     $services->set(PageViewRepository::class);
     $services->set(AnalyticsEventRepository::class);
 
@@ -70,7 +73,9 @@ return static function (ContainerConfigurator $container): void {
         ->arg('$excludedPaths', '%jenssmit_analytics.excluded_paths%')
         ->arg('$recordUserIdentifier', '%jenssmit_analytics.record_user_identifier%')
         ->arg('$messageBus', new Reference('messenger.bus.default', ContainerInterface::NULL_ON_INVALID_REFERENCE))
-        ->arg('$asyncRecording', '%jenssmit_analytics.async_recording%');
+        ->arg('$asyncRecording', '%jenssmit_analytics.async_recording%')
+        ->arg('$geoIpResolver', new Reference(GeoIpResolver::class))
+        ->arg('$recordGeodata', '%jenssmit_analytics.record_geodata%');
 
     $services->set(AnalyticsEventRecorder::class)
         ->arg('$siteKey', '%jenssmit_analytics.site_key%')

@@ -116,6 +116,14 @@ final class Configuration implements ConfigurationInterface
                     ->scalarPrototype()->end()
                     ->info('Regex-Muster ohne Delimiter, die eine Bot-Erkennung aufheben (für False Positives). Werden zuerst geprüft.')
                 ->end()
+                ->booleanNode('record_geodata')
+                    ->defaultFalse()
+                    ->info('Erfasst optional Geodaten (ISO-Ländercode, Regionscode, Stadtname) aus der Client-IP. Standardmäßig deaktiviert; die Auflösung erfolgt vor der IP-Kürzung, Koordinaten und Postleitzahlen werden nie gespeichert.')
+                ->end()
+                ->scalarNode('geoip_database_path')
+                    ->defaultNull()
+                    ->info('Pfad zu einer MaxMind GeoIP2/GeoLite2-Datenbank (.mmdb). Pflicht, wenn record_geodata aktiviert ist; benötigt ext-maxminddb oder maxminddb/reader.')
+                ->end()
                 ->arrayNode('campaign_allowlist')
                     ->defaultValue([])
                     ->scalarPrototype()->end()
@@ -150,6 +158,10 @@ final class Configuration implements ConfigurationInterface
             ->validate()
                 ->ifTrue(static fn (array $config): bool => null === $config['hash_secret'])
                 ->thenInvalid('Entweder "hash_secret" oder der veraltete Alias "salt" muss gesetzt sein (mindestens 16 Zeichen).')
+            ->end()
+            ->validate()
+                ->ifTrue(static fn (array $config): bool => $config['record_geodata'] && (null === $config['geoip_database_path'] || '' === $config['geoip_database_path']))
+                ->thenInvalid('Wenn "record_geodata" aktiviert ist, muss "geoip_database_path" auf eine MaxMind .mmdb-Datenbank zeigen.')
             ->end();
 
         return $treeBuilder;

@@ -23,13 +23,16 @@
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.28",
+        "maxminddb/reader": "^1.0 || ^2.0",
         "phpstan/phpstan": "^2.0",
         "phpunit/phpunit": "^10.5",
         "symfony/phpunit-bridge": "^6.4 || ^7.0 || ^8.0",
         "symfony/var-exporter": "^6.4 || ^7.0 || ^8.0"
     },
     "suggest": {
-        "symfony/messenger": "Für asynchrones Recording (RecordPageViewMessage); synchroner Modus bleibt Standard."
+        "symfony/messenger": "Für asynchrones Recording (RecordPageViewMessage); synchroner Modus bleibt Standard.",
+        "ext-maxminddb": "Für die optionale Geodaten-Erfassung (record_geodata) mit einer MaxMind .mmdb-Datenbank.",
+        "maxminddb/reader": "Pure-PHP-Alternative zu ext-maxminddb für die optionale Geodaten-Erfassung."
     },
     "autoload": {
         "psr-4": {

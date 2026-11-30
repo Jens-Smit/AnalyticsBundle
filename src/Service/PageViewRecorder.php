@@ -46,6 +46,8 @@ class PageViewRecorder
         private readonly bool $recordUserIdentifier,
         private readonly ?\Symfony\Component\Messenger\MessageBusInterface $messageBus = null,
         private readonly bool $asyncRecording = false,
+        private readonly ?GeoIpResolver $geoIpResolver = null,
+        private readonly bool $recordGeodata = false,
     ) {
     }
 
@@ -110,6 +112,16 @@ class PageViewRecorder
 
         $userIdentifier = $this->resolveUserIdentifier();
 
+        // Geodaten werden vor der IP-Kürzung aufgelöst und nur als
+        // Länder-, Regions- und Stadt-Eintrag übernommen. Die rohe IP wird
+        // weder gespeichert noch geloggt; ohne aktiviertes record_geodata
+        // findet keine GeoIP-Auflösung statt.
+        $geo = ['country' => null, 'region' => null, 'city' => null];
+
+        if ($this->recordGeodata && null !== $this->geoIpResolver) {
+            $geo = $this->geoIpResolver->resolve($request->getClientIp());
+        }
+
         if ($this->asyncRecording && null !== $this->messageBus) {
             $this->messageBus->dispatch(new RecordPageViewMessage(
                 $this->siteKey,
@@ -126,6 +138,9 @@ class PageViewRecorder
                 $campaignParameters['utm_source'],
                 $campaignParameters['utm_medium'],
                 $campaignParameters['utm_campaign'],
+                $geo['country'],
+                $geo['region'],
+                $geo['city'],
             ));
 
             return true;
@@ -146,6 +161,9 @@ class PageViewRecorder
             $campaignParameters['utm_source'],
             $campaignParameters['utm_medium'],
             $campaignParameters['utm_campaign'],
+            $geo['country'],
+            $geo['region'],
+            $geo['city'],
         ));
 
         return true;

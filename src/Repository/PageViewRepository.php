@@ -23,7 +23,7 @@ use Jenssmit\AnalyticsBundle\Entity\PageView;
  */
 class PageViewRepository
 {
-    private const GROUPABLE_COLUMNS = ['path', 'referrer', 'browser', 'device'];
+    private const GROUPABLE_COLUMNS = ['path', 'referrer', 'browser', 'device', 'country_code', 'region', 'city'];
     private const BATCH_SIZE = 1000;
     private const MAX_DELETE_ITERATIONS = 100000;
 

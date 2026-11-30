@@ -30,6 +30,9 @@ final class RecordPageViewMessage
         public readonly ?string $utmSource,
         public readonly ?string $utmMedium,
         public readonly ?string $utmCampaign,
+        public readonly ?string $countryCode = null,
+        public readonly ?string $region = null,
+        public readonly ?string $city = null,
     ) {
     }
 
@@ -50,6 +53,9 @@ final class RecordPageViewMessage
             $this->utmSource,
             $this->utmMedium,
             $this->utmCampaign,
+            $this->countryCode,
+            $this->region,
+            $this->city,
         );
     }
 }

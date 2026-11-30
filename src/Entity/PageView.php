@@ -48,6 +48,12 @@ class PageView
         private readonly ?string $utmMedium = null,
         #[ORM\Column(name: 'utm_campaign', length: 100, nullable: true)]
         private readonly ?string $utmCampaign = null,
+        #[ORM\Column(name: 'country_code', length: 2, nullable: true)]
+        private readonly ?string $countryCode = null,
+        #[ORM\Column(name: 'region', length: 10, nullable: true)]
+        private readonly ?string $region = null,
+        #[ORM\Column(name: 'city', length: 100, nullable: true)]
+        private readonly ?string $city = null,
     ) {
     }
 
@@ -66,6 +72,9 @@ class PageView
         ?string $utmSource = null,
         ?string $utmMedium = null,
         ?string $utmCampaign = null,
+        ?string $countryCode = null,
+        ?string $region = null,
+        ?string $city = null,
     ): self {
         return new self(
             null,
@@ -83,6 +92,9 @@ class PageView
             $utmSource,
             $utmMedium,
             $utmCampaign,
+            $countryCode,
+            $region,
+            $city,
         );
     }
 
@@ -170,5 +182,33 @@ class PageView
     public function getUtmCampaign(): ?string
     {
         return $this->utmCampaign;
+    }
+
+    /**
+     * ISO-3166-1-Ländercode (z. B. "DE"). Nur aktiv, wenn
+     * record_geodata explizit aktiviert wurde; niemals Koordinaten
+     * oder Postleitzahlen.
+     */
+    public function getCountryCode(): ?string
+    {
+        return $this->countryCode;
+    }
+
+    /**
+     * ISO-3166-2-Regionscode der obersten Subdivision (z. B. "BY").
+     * Optional aktivierbar, standardmäßig nicht erfasst.
+     */
+    public function getRegion(): ?string
+    {
+        return $this->region;
+    }
+
+    /**
+     * Stadtname aus der GeoIP-Datenbank (englischer Name).
+     * Optional aktivierbar, standardmäßig nicht erfasst.
+     */
+    public function getCity(): ?string
+    {
+        return $this->city;
     }
 }

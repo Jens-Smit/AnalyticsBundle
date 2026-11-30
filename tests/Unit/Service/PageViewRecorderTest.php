@@ -7,6 +7,7 @@ use Jenssmit\AnalyticsBundle\Message\RecordPageViewMessage;
 use Jenssmit\AnalyticsBundle\Repository\PageViewRepository;
 use Jenssmit\AnalyticsBundle\Service\BotDetector;
 use Jenssmit\AnalyticsBundle\Service\CampaignParameterNormalizer;
+use Jenssmit\AnalyticsBundle\Service\GeoIpResolver;
 use Jenssmit\AnalyticsBundle\Service\IpAnonymizer;
 use Jenssmit\AnalyticsBundle\Service\PageViewRecorder;
 use Jenssmit\AnalyticsBundle\Service\PathNormalizer;
@@ -338,5 +339,89 @@ final class PageViewRecorderTest extends TestCase
 
         self::assertInstanceOf(PageView::class, $captured);
         self::assertNull($captured->getUserIdentifier());
+    }
+
+    public function testRecordStoresGeodataWhenEnabled(): void
+    {
+        $captured = null;
+        $this->repository
+            ->expects(self::once())
+            ->method('save')
+            ->willReturnCallback(static function (PageView $pageView) use (&$captured): void {
+                $captured = $pageView;
+            });
+
+        $geoResolver = new class() extends GeoIpResolver {
+            public function resolve(?string $ip): array
+            {
+                return ['country' => 'DE', 'region' => 'BY', 'city' => 'Munich'];
+            }
+        };
+
+        $recorder = new PageViewRecorder(
+            $this->repository,
+            new UserAgentParser(),
+            new PathNormalizer(),
+            new ReferrerNormalizer(),
+            new IpAnonymizer(),
+            new PrivacyPolicy(new BotDetector(), true, true, true),
+            new TrafficSourceClassifier(),
+            new CampaignParameterNormalizer(),
+            $this->createMock(TokenStorageInterface::class),
+            new SystemClock(),
+            'site-a',
+            'unit-test-hash-secret',
+            ['/health'],
+            false,
+            null,
+            false,
+            $geoResolver,
+            true,
+        );
+
+        self::assertTrue($recorder->record($this->createRequest()));
+        self::assertSame('DE', $captured->getCountryCode());
+        self::assertSame('BY', $captured->getRegion());
+        self::assertSame('Munich', $captured->getCity());
+    }
+
+    public function testRecordStoresNoGeodataWhenDisabled(): void
+    {
+        $captured = null;
+        $this->repository
+            ->expects(self::once())
+            ->method('save')
+            ->willReturnCallback(static function (PageView $pageView) use (&$captured): void {
+                $captured = $pageView;
+            });
+
+        $geoResolver = $this->createMock(GeoIpResolver::class);
+        $geoResolver->expects(self::never())->method('resolve');
+
+        $recorder = new PageViewRecorder(
+            $this->repository,
+            new UserAgentParser(),
+            new PathNormalizer(),
+            new ReferrerNormalizer(),
+            new IpAnonymizer(),
+            new PrivacyPolicy(new BotDetector(), true, true, true),
+            new TrafficSourceClassifier(),
+            new CampaignParameterNormalizer(),
+            $this->createMock(TokenStorageInterface::class),
+            new SystemClock(),
+            'site-a',
+            'unit-test-hash-secret',
+            ['/health'],
+            false,
+            null,
+            false,
+            $geoResolver,
+            false,
+        );
+
+        self::assertTrue($recorder->record($this->createRequest()));
+        self::assertNull($captured->getCountryCode());
+        self::assertNull($captured->getRegion());
+        self::assertNull($captured->getCity());
     }
 }
