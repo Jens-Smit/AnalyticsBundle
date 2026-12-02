@@ -199,4 +199,25 @@ final class StatsServiceTest extends TestCase
         self::assertSame('site-a', $summaryA['site']);
         self::assertSame('site-b', $summaryB['site']);
     }
+
+    public function testCountriesReportGroupsByCountryCode(): void
+    {
+        $this->repository
+            ->expects(self::once())
+            ->method('countViewsForSite')
+            ->with('site-a', self::anything())
+            ->willReturn(10);
+        $this->repository
+            ->expects(self::once())
+            ->method('groupForSite')
+            ->with('site-a', self::anything(), 'country_code', 10, 'Unbekannt')
+            ->willReturn([['name' => 'DE', 'views' => 7], ['name' => 'AT', 'views' => 3]]);
+
+        $countries = $this->createService()->countries(10, 30);
+
+        self::assertSame('countries', $countries['meta']['report']);
+        self::assertSame(10, $countries['data']['total']);
+        self::assertSame('DE', $countries['data']['items'][0]['name']);
+        self::assertSame(70.0, $countries['data']['items'][0]['share']);
+    }
 }

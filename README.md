@@ -6,6 +6,39 @@ Datensparsame, selbst gehostete Webanalyse direkt in Symfony: serverseitige Erfa
 
 Das Bundle erfasst Seitenaufrufe serverseitig oder über einen abgesicherten Collect-Endpunkt, trennt mehrere Websites strikt nach Mandanten und aggregiert die Statistik direkt in der Datenbank.
 
+### Was das Bundle genau tut
+
+1. **Erfassung**: Jeder Seitenaufruf wird wahlweise im `kernel.terminate`-Event (serverseitig, ohne JavaScript), über den abgesicherten Collect-Endpunkt (Beacon/fetch des SDKs) oder manuell über `PageViewRecorder::record()` erfasst. Der `page_view_mode` verhindert dabei Doppelzählung, wenn mehrere Varianten kombiniert werden.
+2. **Minimierung**: Direkt nach der Erfassung werden alle Daten reduziert: Pfade werden normalisiert, Referrer auf den Host gekürzt, User-Agents nur klassifiziert (Browser/OS/Gerät) und IP-Adressen auf Netzpräfixe gekürzt (IPv4 /24, IPv6 /64). Gespeichert wird ausschließlich diese reduzierte Form.
+3. **Pseudonymisierung**: Aus dem gekürzten IP-Präfix, dem Kalendertag (UTC) und einem geheimen Hash-Secret entsteht per HMAC-SHA256 ein tagesbezogenes Pseudonym, das Besuchstag-Zählungen ermöglicht, ohne ein dauerhaftes Besucherprofil zu erzeugen. Das Pseudonym ist pseudonym, nicht anonym.
+4. **Mandantentrennung**: Jede Installation wertet genau einen `site_key` aus. Repository-Methoden erzwingen den Site-Filter, site-übergreifende Zugriffe sind nur über bewusst „All“ benannte Methoden möglich.
+5. **Privacy-Zentrale**: Die `PrivacyPolicy` entscheidet einheitlich für PageViews und Events über Bot-Ausschluss, DNT und Sec-GPC; abgelehnte Anfragen werden gar nicht erst verarbeitet.
+6. **Aggregation**: Alle Zählungen und Gruppierungen laufen als SQL in der Datenbank, PHP lädt nie vollständige Datensätze in den Speicher. Optionaler PSR-6-Report-Cache mit Generations-Invalidierung nach Purge.
+7. **Auswertung**: Statistik-Endpunkte und CSV-/JSON-Export liefern aggregierte Daten hinter einer rollenbasierten Sicherheitsschicht, im einheitlichen Vertrag aus `site`, `period`, `data` und `meta`.
+8. **Lebenszyklus**: `analytics:install` legt die Tabellen an, `analytics:purge` löscht abgelaufene Daten in Batches (Dry-Run-Unterstützung) und hebt danach die Report-Cache-Generation an.
+
+### Geodaten (optional)
+
+Mit `record_geodata: true` erfasst das Bundle zusätzlich Geodaten je Seitenaufruf: den ISO-3166-1-Ländercode (z. B. `DE`), den ISO-3166-2-Regionscode der obersten Subdivision (z. B. `BY`) und den Stadtnamen. Die Auflösung erfolgt serverseitig über eine MaxMind-Datenbank (`.mmdb`) und zwar auf der vollen Client-IP, bevor die IP gekürzt und pseudonymisiert wird.
+
+Datensparsamkeit bleibt gewahrt:
+
+- Keine Koordinaten (Breiten-/Längengrad), keine Postleitzahlen, keine Metros oder Zeitzone.
+- Die rohe IP-Adresse wird ausschließlich für die Auflösung im Speicher verwendet und nie persistiert oder geloggt.
+- Ohne `record_geodata` (Standard) findet keine GeoIP-Auflösung statt; der `GeoIpResolver` liefert dann Nullwerte und der Recorder ruft ihn nicht auf.
+- Ist `record_geodata` aktiviert, erzwingt die Konfiguration einen `geoip_database_path`; fehlt die Datenbank oder der Reader, bleibt die Erfassung funktionsfähig, nur die Geofelder bleiben leer.
+
+Benötigt wird die PHP-Erweiterung `ext-maxminddb` oder das Paket `maxmind-db/reader` (Composer-Suggest). Die Spalten werden vom `analytics:install`-Befehl angelegt; Bestandsinstallationen ergänzen sie über die orm/schema-Integration oder ein eigenes `ALTER TABLE`:
+
+```sql
+ALTER TABLE jenssmit_page_view
+    ADD COLUMN country_code VARCHAR(2) NULL,
+    ADD COLUMN region VARCHAR(10) NULL,
+    ADD COLUMN city VARCHAR(100) NULL;
+```
+
+Auswertbar sind die Geodaten über `GET /analytics/stats/countries` sowie die gruppierbaren Spalten `country_code`, `region` und `city`.
+
 Wichtig: Dieses Bundle erfasst bewusst weniger Daten als klassische Analysewerkzeuge. Es speichert keine Cookies, keine IP-Adressen, keine User-Agent-Zeichenketten und keine vollständigen Referrer-URLs. Datenschutzrechtliche Bewertungen hängen dennoch vom konkreten Einsatz, der Konfiguration und den Verantwortlichkeiten des Betreibers ab.
 
 ## Funktionen
@@ -16,6 +49,7 @@ Wichtig: Dieses Bundle erfasst bewusst weniger Daten als klassische Analysewerkz
 - Erfassung wahlweise serverseitig über `kernel.terminate` oder über den Collect-Endpunkt (Beacon/fetch); `page_view_mode` verhindert Doppelzählung.
 - Bot-Ausschluss mit konfigurierbaren Mustern und Ausnahmen; DNT und Sec-GPC werden standardmäßig respektiert. Die zentrale `PrivacyPolicy` gilt einheitlich für PageViews und Custom Events.
 - Traffic-Attribution: Quellen (`direct`, `search`, `social`, `internal`, `referral`, `campaign`) und normalisierte UTM-Parameter.
+- Optionale Geodaten-Erfassung (`record_geodata`): ISO-Ländercode, Regionscode und Stadtname aus einer MaxMind-Datenbank, ohne Koordinaten und ohne gespeicherte IP; Auswertung über `/analytics/stats/countries`.
 - Custom Events über einen gleich geschützten Endpunkt, mit strenger Namensvalidierung.
 - Abgesicherter Collect-Endpunkt: Origin-Allowlist, Request-Größenlimit, Content-Type-Prüfung, atomares Rate-Limiting, strikte Pfad- und Referrer-Validierung.
 - SQL-Aggregation: Zählungen und Gruppierungen laufen in der Datenbank, nicht in PHP.
@@ -134,9 +168,19 @@ jenssmit_analytics:
     # normalisierte, gekürzte Werte (max. 100 Zeichen).
     record_event_values: false
 
-    # Optionaler PSR-6-Report-Cache in Sekunden. 0 deaktiviert den
-    # Cache (Standard). Nach einem Purge wird die Generation erhöht.
-    report_cache_ttl: 0
+    # Geodaten erfassen? Standard: false. Aktiviert bedeutet: Der
+    # ISO-Ländercode, der Regionscode und der Stadtname werden aus
+    # der Client-IP aufgelöst, bevor die IP gekürzt wird. Koordinaten
+    # und Postleitzahlen werden nie gespeichert. Benötigt eine
+    # MaxMind-Datenbank (.mmdb) sowie ext-maxminddb oder das Paket
+    # maxmind-db/reader.
+    record_geodata: false
+
+    # Pfad zur MaxMind GeoIP2/GeoLite2-Datenbank. Pflicht, wenn
+    # record_geodata aktiviert ist.
+    geoip_database_path: '%env(ANALYTICS_GEOIP_DATABASE_PATH)%'
+
+    # Optionaler PSR-6-Report-Cache in Sekunden.
 
     # Maximaler Report-Zeitraum in Tagen (Standard: 366).
     max_report_days: 366
@@ -147,6 +191,8 @@ Die zugehörigen Umgebungsvariablen:
 ```bash
 ANALYTICS_SITE_KEY=restaurant_001
 ANALYTICS_HASH_SECRET=langes-zufaelliges-geheimnis-mindestens-16-zeichen
+# Nur nötig bei aktiviertem record_geodata:
+ANALYTICS_GEOIP_DATABASE_PATH=/var/lib/geoip/GeoLite2-City.mmdb
 ```
 
 ## Datenbank
@@ -228,6 +274,7 @@ Alle Endpunkte erfordern die konfigurierte Rolle (`stats_role`, Standard `ROLE_A
 | `GET /analytics/stats/browsers` | `limit`, `days` | Browser-Klassifikation |
 | `GET /analytics/stats/devices` | `limit`, `days` | Gerät-Klassifikation |
 | `GET /analytics/stats/sources` | `limit`, `days` | Traffic-Quellen (direct, search, social, internal, referral, campaign) |
+| `GET /analytics/stats/countries` | `limit`, `days` | Länderverteilung (nur mit aktivierten Geodaten) |
 | `GET /analytics/stats/events` | `limit`, `days` | Häufigste Custom Events |
 | `GET /analytics/stats/export` | `report`, `format`, `days`, `limit` | CSV- oder JSON-Export aggregierter Reports |
 

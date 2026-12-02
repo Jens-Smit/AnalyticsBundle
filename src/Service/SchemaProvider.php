@@ -44,6 +44,9 @@ final class SchemaProvider
                     utm_source VARCHAR(100) NULL,
                     utm_medium VARCHAR(50) NULL,
                     utm_campaign VARCHAR(100) NULL,
+                    country_code VARCHAR(2) NULL,
+                    region VARCHAR(10) NULL,
+                    city VARCHAR(100) NULL,
                     created_at DATETIME NOT NULL,
                     INDEX idx_jenssmit_page_view_created_at (created_at),
                     INDEX idx_jenssmit_page_view_site_created (site_key, created_at)
@@ -69,6 +72,9 @@ final class SchemaProvider
                         utm_source VARCHAR(100) NULL,
                         utm_medium VARCHAR(50) NULL,
                         utm_campaign VARCHAR(100) NULL,
+                        country_code VARCHAR(2) NULL,
+                        region VARCHAR(10) NULL,
+                        city VARCHAR(100) NULL,
                         created_at TIMESTAMP(0) WITHOUT TIME ZONE NOT NULL
                     )
                     SQL,
@@ -95,6 +101,9 @@ final class SchemaProvider
                         utm_source VARCHAR(100) NULL,
                         utm_medium VARCHAR(50) NULL,
                         utm_campaign VARCHAR(100) NULL,
+                        country_code VARCHAR(2) NULL,
+                        region VARCHAR(10) NULL,
+                        city VARCHAR(100) NULL,
                         created_at DATETIME NOT NULL
                     )
                     SQL,
