@@ -6,6 +6,14 @@ Alle nennenswerten Änderungen an diesem Projekt werden in dieser Datei dokument
 
 ### Hinzugefügt
 
+- Phase 0 Extension Points:
+  - **E1 Recording-Events**: `PageViewRecordedEvent` und `AnalyticsEventRecordedEvent` werden nach dem Speichern dispatcht (synchron, asynchron über den Message-Handler), mit bereits normalisierten und pseudonymisierten Daten. Externe Verbraucher (z. B. Businesspilot) reagieren ohne Core-Fork.
+  - **E2 Report-Provider-Registry**: `ReportProviderInterface` (`name()`, `data(ReportQuery)`) mit Tag `jenssmit_analytics.report_provider`; `EXPORT_REPORTS` und `match` im `StatsController` sind durch den Registry-Lookup ersetzt, `StatsService` ist Dispatcher für Envelope und Cache. Neue Reports docken als getaggte Provider an, der Export-Endpunkt akzeptiert sie automatisch.
+  - **E3 Dynamischer Site-Key**: `SiteKeyResolverInterface` mit `resolve(Request)` und `resolveExplicit()` (für serverseitige Aufzeichnungen ohne HTTP-Anfrage, z. B. Payment-Webhooks); `StaticSiteKeyResolver` liefert den konfigurierten `site_key` als Standard, überschreibbar über `site_key_resolver` (Dienst-ID).
+  - **E4 SDK-Collector**: `JenssmitAnalytics.registerCollector(fn)` reichert PageView- und Event-Payloads um Zusatzfelder an; Kernfelder sind geschützt, der Server validiert erneut.
+  - **E5 Payload-Enricher**: `PayloadEnricherInterface` mit Tag `jenssmit_analytics.payload_enricher`, angewandt hinter dem `CollectRequestGuard` über die `PayloadEnricherChain`; Kernfelder können nicht überschrieben werden, fehlschlagende Enricher werden übersprungen.
+- README: neue Sektion „Extension Points" mit Beispielen zu E1–E5.
+
 - Optionale Geodaten-Erfassung: Mit `record_geodata: true` und `geoip_database_path` werden je Seitenaufruf ISO-Ländercode (`country_code`), Regionscode (`region`) und Stadtname (`city`) aus der Client-IP aufgelöst, und zwar vor der IP-Kürzung. Nie gespeichert werden Koordinaten, Postleitzahlen oder die IP selbst. Benötigt `ext-maxminddb` oder `maxmind-db/reader` (Composer-Suggest); ohne Reader bleibt die Erfassung funktionsfähig, Geofelder bleiben leer. Neue Spalten in `jenssmit_page_view`, aufgelöst durch den neuen `GeoIpResolver`.
 - Neuer Report `GET /analytics/stats/countries` (Länderverteilung, SQL-aggregiert, mandantenbezogen); `country_code`, `region` und `city` sind gruppierbare Spalten; `countries` ist im CSV-/JSON-Export (`report=countries`) verfügbar.
 - Ausführliche Beschreibung des Bundles im README (Ablauf von Erfassung, Minimierung, Pseudonymisierung, Mandantentrennung, Aggregation, Auswertung und Lebenszyklus) inklusive Dedicated-Section zur Geodaten-Erfassung.
