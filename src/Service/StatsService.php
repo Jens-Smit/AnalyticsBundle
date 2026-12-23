@@ -2,6 +2,17 @@
 
 namespace Jenssmit\AnalyticsBundle\Service;
 
+use Jenssmit\AnalyticsBundle\Report\Provider\BrowsersReportProvider;
+use Jenssmit\AnalyticsBundle\Report\Provider\CountriesReportProvider;
+use Jenssmit\AnalyticsBundle\Report\Provider\DevicesReportProvider;
+use Jenssmit\AnalyticsBundle\Report\Provider\EventsReportProvider;
+use Jenssmit\AnalyticsBundle\Report\Provider\ReferrersReportProvider;
+use Jenssmit\AnalyticsBundle\Report\Provider\SourcesReportProvider;
+use Jenssmit\AnalyticsBundle\Report\Provider\SummaryReportProvider;
+use Jenssmit\AnalyticsBundle\Report\Provider\TimeseriesReportProvider;
+use Jenssmit\AnalyticsBundle\Report\Provider\TopPagesReportProvider;
+use Jenssmit\AnalyticsBundle\Report\ReportProviderRegistry;
+use Jenssmit\AnalyticsBundle\Report\ReportQuery;
 use Jenssmit\AnalyticsBundle\Repository\AnalyticsEventRepository;
 use Jenssmit\AnalyticsBundle\Repository\PageViewRepository;
 use Psr\Cache\CacheItemPoolInterface;
@@ -9,14 +20,19 @@ use Psr\Cache\CacheItemPoolInterface;
 /**
  * Wertet die Seitenaufrufe genau eines Mandanten aus.
  *
- * Der Site-Key wird per Dependency Injection gesetzt. Jede Abfrage
- * läuft über Repository-Methoden, die den Site-Filter zwingend
- * voraussetzen; das Service kann keine anderen Mandanten sehen.
+ * Der Service ist der Dispatcher der Report-Provider: Er sucht den
+ * Provider über die Registry, holt die SQL-aggregierten Daten und
+ * packt sie in den einheitlichen Vertrag aus site, period, data und
+ * meta. Erweiternde Reports docken als getaggte Provider an, ohne
+ * dass der Core angefasst wird.
  *
- * Alle Antworten folgen dem einheitlichen Vertrag aus site, period,
- * data und meta. "visits" sind Besuchstage: Da das IP-Pseudonym
- * tagesbezogen ist, zählt jeder Kalendertag mit Pseudonym als ein
- * Besuch. Besucher sind nur als Tagesmetrik eindeutig.
+ * Der Site-Key wird per Dependency Injection gesetzt. Jede Abfrage
+ * läuft über Provider bzw. Repository-Methoden, die den Site-Filter
+ * zwingend voraussetzen; das Service kann keine anderen Mandanten sehen.
+ *
+ * "visits" sind Besuchstage: Da das IP-Pseudonym tagesbezogen ist,
+ * zählt jeder Kalendertag mit Pseudonym als ein Besuch. Besucher sind
+ * nur als Tagesmetrik eindeutig.
  *
  * Aggregate Ergebnisse können optional über einen PSR-6-Cache mit
  * kurzer TTL zwischengespeichert werden. Der Cache-Schlüssel enthält
@@ -29,6 +45,8 @@ final class StatsService
     private const CACHE_PREFIX = 'jenssmit_analytics.report.';
     private const GENERATION_KEY = 'jenssmit_analytics.report.generation';
 
+    private ?ReportProviderRegistry $registry = null;
+
     public function __construct(
         private readonly PageViewRepository $repository,
         private readonly AnalyticsEventRepository $eventRepository,
@@ -36,7 +54,40 @@ final class StatsService
         private readonly SystemClock $clock,
         private readonly ?CacheItemPoolInterface $cache = null,
         private readonly int $cacheTtl = 0,
+        ?ReportProviderRegistry $registry = null,
     ) {
+        $this->registry = $registry;
+    }
+
+    /**
+     * Führt einen Report namentlich aus. Derselbe Pfad, den auch der
+     * Export-Endpunkt nutzt; basis- und erweiterte Reports sind
+     * dadurch identisch behandelt.
+     *
+     * @return array<string, mixed>
+     */
+    public function run(string $report, ?int $limit = null, int $days = 30): array
+    {
+        $limit ??= 10;
+
+        return $this->cached($report, $days, $limit, function () use ($report, $limit, $days): array {
+            return $this->registry()->get($report)->data(
+                new ReportQuery($this->siteKey, max($days, 1), $limit),
+            );
+        });
+    }
+
+    public function hasReport(string $report): bool
+    {
+        return $this->registry()->has($report);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function reportNames(): array
+    {
+        return $this->registry()->names();
     }
 
     /**
@@ -44,50 +95,15 @@ final class StatsService
      */
     public function summary(int $days = 30): array
     {
-        return $this->cached('summary', $days, null, function () use ($days): array {
-            $from = $this->startOfPeriod($days);
-            $views = $this->repository->countViewsForSite($this->siteKey, $from);
-            $visits = $this->repository->countVisitsForSite($this->siteKey, $from);
-
-            return [
-                'views' => $views,
-                'visits' => $visits,
-                'views_per_day' => 0 === $views ? 0 : round($views / max($days, 1), 2),
-            ];
-        });
+        return $this->run('summary', null, $days);
     }
 
     /**
-     * Zeitreihe mit lückenloser Tagesfolge. Fehlende Tage werden mit
-     * Nullen aufgefüllt; die Gruppierung selbst macht die Datenbank.
-     *
      * @return array<string, mixed>
      */
     public function timeseries(int $days = 30): array
     {
-        $days = max($days, 1);
-
-        return $this->cached('timeseries', $days, null, function () use ($days): array {
-            $from = $this->startOfPeriod($days);
-            $rows = $this->repository->timeseriesForSite($this->siteKey, $from);
-
-            $byDay = [];
-            foreach ($rows as $row) {
-                $byDay[$row['day']] = $row;
-            }
-
-            $series = [];
-            for ($i = $days - 1; $i >= 0; --$i) {
-                $day = $this->clock->today()->modify(\sprintf('-%d days', $i))->format('Y-m-d');
-                $series[] = [
-                    'date' => $day,
-                    'views' => $byDay[$day]['views'] ?? 0,
-                    'visitors' => $byDay[$day]['visitors'] ?? 0,
-                ];
-            }
-
-            return $series;
-        });
+        return $this->run('timeseries', null, $days);
     }
 
     /**
@@ -95,7 +111,7 @@ final class StatsService
      */
     public function topPages(int $limit = 10, int $days = 30): array
     {
-        return $this->group('top-pages', 'path', 'Unbekannt', $limit, $days);
+        return $this->run('top-pages', $limit, $days);
     }
 
     /**
@@ -103,7 +119,7 @@ final class StatsService
      */
     public function referrers(int $limit = 10, int $days = 30): array
     {
-        return $this->group('referrers', 'referrer', 'Direkt', $limit, $days);
+        return $this->run('referrers', $limit, $days);
     }
 
     /**
@@ -111,7 +127,7 @@ final class StatsService
      */
     public function browsers(int $limit = 10, int $days = 30): array
     {
-        return $this->group('browsers', 'browser', 'Unbekannt', $limit, $days);
+        return $this->run('browsers', $limit, $days);
     }
 
     /**
@@ -119,71 +135,31 @@ final class StatsService
      */
     public function devices(int $limit = 10, int $days = 30): array
     {
-        return $this->group('devices', 'device', 'Unbekannt', $limit, $days);
+        return $this->run('devices', $limit, $days);
     }
 
     /**
-     * Traffic-Quellen: direct, search, social, internal, referral,
-     * campaign. Alte Datensätze ohne Quelle erscheinen als unknown.
-     *
      * @return array<string, mixed>
      */
     public function sources(int $limit = 10, int $days = 30): array
     {
-        $limit = max($limit, 1);
-
-        return $this->cached('sources', $days, $limit, function () use ($limit, $days): array {
-            $from = $this->startOfPeriod($days);
-            $total = $this->repository->countViewsForSite($this->siteKey, $from);
-
-            $items = [];
-            foreach ($this->repository->sourcesForSite($this->siteKey, $from, $limit, 'unknown') as $row) {
-                $items[] = [
-                    'name' => $row['name'],
-                    'views' => $row['views'],
-                    'share' => 0 === $total ? 0 : round($row['views'] / $total * 100, 1),
-                ];
-            }
-
-            return ['total' => $total, 'items' => $items];
-        });
+        return $this->run('sources', $limit, $days);
     }
 
     /**
-     * Länderverteilung eines Mandanten, SQL-aggregiert. Liefert nur
-     * dann sinnvolle Einträge, wenn record_geodata aktiviert wurde;
-     * Aufrufe ohne Geodaten erscheinen als "Unbekannt".
-     *
      * @return array<string, mixed>
      */
     public function countries(int $limit = 10, int $days = 30): array
     {
-        return $this->group('countries', 'country_code', 'Unbekannt', $limit, $days);
+        return $this->run('countries', $limit, $days);
     }
 
     /**
-     * Häufigste Custom Events eines Mandanten, SQL-aggregiert.
-     *
      * @return array<string, mixed>
      */
     public function events(int $limit = 10, int $days = 30): array
     {
-        $limit = max($limit, 1);
-
-        return $this->cached('events', $days, $limit, function () use ($limit, $days): array {
-            $from = $this->startOfPeriod($days);
-
-            $items = [];
-            foreach ($this->eventRepository->namesForSite($this->siteKey, $from, $limit) as $row) {
-                $items[] = [
-                    'name' => $row['name'],
-                    'category' => $row['category'],
-                    'events' => $row['events'],
-                ];
-            }
-
-            return ['total' => $this->eventRepository->countForSite($this->siteKey, $from), 'items' => $items];
-        });
+        return $this->run('events', $limit, $days);
     }
 
     /**
@@ -266,28 +242,25 @@ final class StatsService
         ];
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function group(string $report, string $column, string $nullLabel, int $limit, int $days): array
+    private function registry(): ReportProviderRegistry
     {
-        $limit = max($limit, 1);
+        if (null !== $this->registry) {
+            return $this->registry;
+        }
 
-        return $this->cached($report, $days, $limit, function () use ($column, $nullLabel, $limit, $days): array {
-            $from = $this->startOfPeriod($days);
-            $total = $this->repository->countViewsForSite($this->siteKey, $from);
+        $providers = [
+            new SummaryReportProvider($this->repository, $this->clock),
+            new TimeseriesReportProvider($this->repository, $this->clock),
+            new TopPagesReportProvider($this->repository, $this->clock),
+            new ReferrersReportProvider($this->repository, $this->clock),
+            new BrowsersReportProvider($this->repository, $this->clock),
+            new DevicesReportProvider($this->repository, $this->clock),
+            new SourcesReportProvider($this->repository, $this->clock),
+            new CountriesReportProvider($this->repository, $this->clock),
+            new EventsReportProvider($this->eventRepository, $this->clock),
+        ];
 
-            $items = [];
-            foreach ($this->repository->groupForSite($this->siteKey, $from, $column, $limit, $nullLabel) as $row) {
-                $items[] = [
-                    'name' => $row['name'],
-                    'views' => $row['views'],
-                    'share' => 0 === $total ? 0 : round($row['views'] / $total * 100, 1),
-                ];
-            }
-
-            return ['total' => $total, 'items' => $items];
-        });
+        return $this->registry = new ReportProviderRegistry($providers);
     }
 
     private function startOfPeriod(int $days): \DateTimeImmutable

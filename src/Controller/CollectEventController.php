@@ -4,6 +4,7 @@ namespace Jenssmit\AnalyticsBundle\Controller;
 
 use Jenssmit\AnalyticsBundle\Service\AnalyticsEventRecorder;
 use Jenssmit\AnalyticsBundle\Service\CollectRequestGuard;
+use Jenssmit\AnalyticsBundle\Service\PayloadEnricherChain;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
@@ -25,6 +26,7 @@ final class CollectEventController
     public function __construct(
         private readonly AnalyticsEventRecorder $recorder,
         private readonly CollectRequestGuard $guard,
+        private readonly ?PayloadEnricherChain $payloadEnrichers = null,
     ) {
     }
 
@@ -44,6 +46,10 @@ final class CollectEventController
                 new Response(status: Response::HTTP_BAD_REQUEST),
                 $request,
             );
+        }
+
+        if (null !== $this->payloadEnrichers) {
+            $payload = $this->payloadEnrichers->enrich($payload, $request);
         }
 
         if (!$this->recorder->record($request, $payload)) {

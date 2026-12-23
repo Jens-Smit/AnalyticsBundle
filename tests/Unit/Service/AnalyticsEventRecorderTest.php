@@ -3,6 +3,7 @@
 namespace Jenssmit\AnalyticsBundle\Tests\Unit\Service;
 
 use Jenssmit\AnalyticsBundle\Entity\AnalyticsEvent;
+use Jenssmit\AnalyticsBundle\Event\AnalyticsEventRecordedEvent;
 use Jenssmit\AnalyticsBundle\Repository\AnalyticsEventRepository;
 use Jenssmit\AnalyticsBundle\Service\AnalyticsEventRecorder;
 use Jenssmit\AnalyticsBundle\Service\BotDetector;
@@ -11,6 +12,7 @@ use Jenssmit\AnalyticsBundle\Service\EventValueNormalizer;
 use Jenssmit\AnalyticsBundle\Service\IpAnonymizer;
 use Jenssmit\AnalyticsBundle\Service\PathNormalizer;
 use Jenssmit\AnalyticsBundle\Service\PrivacyPolicy;
+use Jenssmit\AnalyticsBundle\Service\SiteKeyResolverInterface;
 use Jenssmit\AnalyticsBundle\Service\SystemClock;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -49,6 +51,8 @@ final class AnalyticsEventRecorderTest extends TestCase
             'site-a',
             'unit-test-hash-secret',
             $overrides['record_event_values'] ?? false,
+            $overrides['event_dispatcher'] ?? null,
+            $overrides['site_key_resolver'] ?? null,
         );
     }
 
@@ -187,5 +191,44 @@ final class AnalyticsEventRecorderTest extends TestCase
         ]);
 
         self::assertNull($captured->getEventValue());
+    }
+
+    public function testRecordDispatchesAnalyticsEventRecordedEvent(): void
+    {
+        $dispatched = [];
+        $dispatcher = $this->createMock(\Symfony\Contracts\EventDispatcher\EventDispatcherInterface::class);
+        $dispatcher->method('dispatch')->willReturnCallback(
+            static function (object $event) use (&$dispatched): object {
+                $dispatched[] = $event;
+
+                return $event;
+            },
+        );
+
+        $this->createRecorder(['event_dispatcher' => $dispatcher])->record($this->createRequest(), [
+            'name' => 'video_play',
+        ]);
+
+        self::assertCount(1, $dispatched);
+        self::assertInstanceOf(AnalyticsEventRecordedEvent::class, $dispatched[0]);
+        self::assertSame('video_play', $dispatched[0]->analyticsEvent()->getEventName());
+    }
+
+    public function testRecordResolvesSiteKeyPerRequest(): void
+    {
+        $captured = null;
+        $this->repository->method('save')->willReturnCallback(
+            static function (AnalyticsEvent $event) use (&$captured): void {
+                $captured = $event;
+            },
+        );
+
+        $resolver = $this->createMock(SiteKeyResolverInterface::class);
+        $resolver->method('resolve')->willReturn('company-42');
+
+        self::assertTrue($this->createRecorder(['site_key_resolver' => $resolver])->record($this->createRequest(), [
+            'name' => 'plan_generated',
+        ]));
+        self::assertSame('company-42', $captured->getSiteKey());
     }
 }
