@@ -5,6 +5,7 @@ namespace Jenssmit\AnalyticsBundle\Controller;
 use Jenssmit\AnalyticsBundle\Service\CollectRequestGuard;
 use Jenssmit\AnalyticsBundle\Service\PageViewRecorder;
 use Jenssmit\AnalyticsBundle\Service\PathNormalizer;
+use Jenssmit\AnalyticsBundle\Service\PayloadEnricherChain;
 use Jenssmit\AnalyticsBundle\Service\ReferrerNormalizer;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -28,6 +29,7 @@ final class CollectController
         private readonly CollectRequestGuard $guard,
         private readonly PathNormalizer $pathNormalizer,
         private readonly ReferrerNormalizer $referrerNormalizer,
+        private readonly ?PayloadEnricherChain $payloadEnrichers = null,
     ) {
     }
 
@@ -46,6 +48,10 @@ final class CollectController
                 new Response(status: Response::HTTP_BAD_REQUEST),
                 $request,
             );
+        }
+
+        if (null !== $this->payloadEnrichers) {
+            $payload = $this->payloadEnrichers->enrich($payload, $request);
         }
 
         $rawPath = $payload['path'] ?? null;

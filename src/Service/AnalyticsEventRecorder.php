@@ -3,8 +3,10 @@
 namespace Jenssmit\AnalyticsBundle\Service;
 
 use Jenssmit\AnalyticsBundle\Entity\AnalyticsEvent;
+use Jenssmit\AnalyticsBundle\Event\AnalyticsEventRecordedEvent;
 use Jenssmit\AnalyticsBundle\Repository\AnalyticsEventRepository;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Erfassung eines Custom Events mit denselben Datenschutzregeln wie
@@ -26,6 +28,8 @@ class AnalyticsEventRecorder
         private readonly string $siteKey,
         private readonly string $hashSecret,
         private readonly bool $recordEventValues,
+        private readonly ?EventDispatcherInterface $eventDispatcher = null,
+        private readonly ?SiteKeyResolverInterface $siteKeyResolver = null,
     ) {
     }
 
@@ -75,15 +79,25 @@ class AnalyticsEventRecorder
             ? null
             : $this->ipAnonymizer->hash($anonymizedIp, $now, $this->hashSecret);
 
-        $this->repository->save(AnalyticsEvent::create(
-            $this->siteKey,
+        $siteKey = null !== $this->siteKeyResolver
+            ? $this->siteKeyResolver->resolve($request)
+            : $this->siteKey;
+
+        $analyticsEvent = AnalyticsEvent::create(
+            $siteKey,
             $name,
             $path,
             $now,
             $category,
             $value,
             $visitorHash,
-        ));
+        );
+
+        $this->repository->save($analyticsEvent);
+
+        if (null !== $this->eventDispatcher) {
+            $this->eventDispatcher->dispatch(new AnalyticsEventRecordedEvent($analyticsEvent));
+        }
 
         return true;
     }

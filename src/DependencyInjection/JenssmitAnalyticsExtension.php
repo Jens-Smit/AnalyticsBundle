@@ -2,6 +2,7 @@
 
 namespace Jenssmit\AnalyticsBundle\DependencyInjection;
 
+use Jenssmit\AnalyticsBundle\Service\SiteKeyResolverInterface;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
@@ -18,6 +19,7 @@ final class JenssmitAnalyticsExtension extends Extension
         $config = $this->processConfiguration($configuration, $configs);
 
         $container->setParameter('jenssmit_analytics.site_key', $config['site_key']);
+        $container->setParameter('jenssmit_analytics.site_key_resolver', $config['site_key_resolver']);
         $container->setParameter('jenssmit_analytics.hash_secret', $config['hash_secret']);
         $container->setParameter('jenssmit_analytics.retention_days', $config['retention_days']);
         $container->setParameter('jenssmit_analytics.record_user_identifier', $config['record_user_identifier']);
@@ -41,6 +43,16 @@ final class JenssmitAnalyticsExtension extends Extension
         $container->setParameter('jenssmit_analytics.campaign_allowlist', $config['campaign_allowlist']);
         $container->setParameter('jenssmit_analytics.report_cache_ttl', $config['report_cache_ttl']);
         $container->setParameter('jenssmit_analytics.max_report_days', $config['max_report_days']);
+
+        if (null !== $config['site_key_resolver']) {
+            $resolver = $config['site_key_resolver'];
+
+            if (!$container->has($resolver)) {
+                throw new \InvalidArgumentException(\sprintf('Der konfigurierte site_key_resolver-Dienst "%s" existiert nicht.', $resolver));
+            }
+
+            $container->setAlias(SiteKeyResolverInterface::class, $resolver);
+        }
     }
 
     public function getAlias(): string

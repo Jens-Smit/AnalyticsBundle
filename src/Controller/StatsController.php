@@ -22,8 +22,6 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 #[Route('/stats')]
 final class StatsController
 {
-    private const EXPORT_REPORTS = ['summary', 'timeseries', 'top-pages', 'referrers', 'browsers', 'devices', 'sources', 'countries', 'events'];
-
     public function __construct(
         private readonly StatsService $stats,
         private readonly AuthorizationCheckerInterface $authorizationChecker,
@@ -139,7 +137,7 @@ final class StatsController
         $report = $request->query->get('report');
         $format = $request->query->get('format', 'csv');
 
-        if (!\in_array($report, self::EXPORT_REPORTS, true)) {
+        if (!\is_string($report) || '' === $report || !$this->stats->hasReport($report)) {
             throw new BadRequestHttpException('Unbekannter Report.');
         }
 
@@ -150,17 +148,7 @@ final class StatsController
         $days = $this->daysParam($request);
         $limit = $this->limitParam($request);
 
-        $data = match ($report) {
-            'summary' => $this->stats->summary($days),
-            'timeseries' => $this->stats->timeseries($days),
-            'top-pages' => $this->stats->topPages($limit, $days),
-            'referrers' => $this->stats->referrers($limit, $days),
-            'browsers' => $this->stats->browsers($limit, $days),
-            'devices' => $this->stats->devices($limit, $days),
-            'sources' => $this->stats->sources($limit, $days),
-            'countries' => $this->stats->countries($limit, $days),
-            'events' => $this->stats->events($limit, $days),
-        };
+        $data = $this->stats->run($report, $limit, $days);
 
         if ('json' === $format) {
             return new JsonResponse($data);
