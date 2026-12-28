@@ -35,7 +35,7 @@ final class StatsController
     {
         $this->assertAccess();
 
-        return new JsonResponse($this->stats->summary($this->daysParam($request)));
+        return new JsonResponse($this->stats->summary($this->daysParam($request))->toArray());
     }
 
     #[Route('/timeseries', name: 'jenssmit_analytics_stats_timeseries', methods: ['GET'])]
@@ -43,7 +43,7 @@ final class StatsController
     {
         $this->assertAccess();
 
-        return new JsonResponse($this->stats->timeseries($this->daysParam($request)));
+        return new JsonResponse($this->stats->timeseries($this->daysParam($request))->toArray());
     }
 
     #[Route('/top-pages', name: 'jenssmit_analytics_stats_top_pages', methods: ['GET'])]
@@ -54,7 +54,7 @@ final class StatsController
         return new JsonResponse($this->stats->topPages(
             $this->limitParam($request),
             $this->daysParam($request)
-        ));
+        )->toArray());
     }
 
     #[Route('/referrers', name: 'jenssmit_analytics_stats_referrers', methods: ['GET'])]
@@ -65,7 +65,7 @@ final class StatsController
         return new JsonResponse($this->stats->referrers(
             $this->limitParam($request),
             $this->daysParam($request)
-        ));
+        )->toArray());
     }
 
     #[Route('/browsers', name: 'jenssmit_analytics_stats_browsers', methods: ['GET'])]
@@ -76,7 +76,7 @@ final class StatsController
         return new JsonResponse($this->stats->browsers(
             $this->limitParam($request),
             $this->daysParam($request)
-        ));
+        )->toArray());
     }
 
     #[Route('/devices', name: 'jenssmit_analytics_stats_devices', methods: ['GET'])]
@@ -87,7 +87,7 @@ final class StatsController
         return new JsonResponse($this->stats->devices(
             $this->limitParam($request),
             $this->daysParam($request)
-        ));
+        )->toArray());
     }
 
     #[Route('/sources', name: 'jenssmit_analytics_stats_sources', methods: ['GET'])]
@@ -98,7 +98,7 @@ final class StatsController
         return new JsonResponse($this->stats->sources(
             $this->limitParam($request),
             $this->daysParam($request)
-        ));
+        )->toArray());
     }
 
     #[Route('/countries', name: 'jenssmit_analytics_stats_countries', methods: ['GET'])]
@@ -109,7 +109,7 @@ final class StatsController
         return new JsonResponse($this->stats->countries(
             $this->limitParam($request),
             $this->daysParam($request)
-        ));
+        )->toArray());
     }
 
     #[Route('/events', name: 'jenssmit_analytics_stats_events', methods: ['GET'])]
@@ -120,7 +120,7 @@ final class StatsController
         return new JsonResponse($this->stats->events(
             $this->limitParam($request),
             $this->daysParam($request)
-        ));
+        )->toArray());
     }
 
     /**
@@ -148,13 +148,13 @@ final class StatsController
         $days = $this->daysParam($request);
         $limit = $this->limitParam($request);
 
-        $data = $this->stats->run($report, $limit, $days);
+        $result = $this->stats->run($report, $limit, $days);
 
         if ('json' === $format) {
-            return new JsonResponse($data);
+            return new JsonResponse($result->toArray());
         }
 
-        $rows = $this->csvRows($data);
+        $rows = $this->csvRows($result->toArray());
 
         return new StreamedResponse(static function () use ($rows): void {
             $handle = fopen('php://output', 'w');

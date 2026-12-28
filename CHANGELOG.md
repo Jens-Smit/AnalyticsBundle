@@ -4,6 +4,11 @@ Alle nennenswerten Änderungen an diesem Projekt werden in dieser Datei dokument
 
 ## [Unreleased]
 
+### Geändert
+
+- `hash_secret` ist als Umgebungs-Platzhalter (`"%env(...)"`) kompatibel: Die Längenprüfung der Konfiguration überspringt Container-Platzhalter, deren Wert erst zur Laufzeit aufgelöst wird. Der aufgelöste Wert wird stattdessen vom neuen `HashSecretValidator` geprüft, sobald `PageViewRecorder` oder `AnalyticsEventRecorder` ihn erhalten: mindestens 16 Zeichen, nicht leer, nicht unauflösbar. Fehlkonfiguration schlägt dadurch früh und mit klarer Meldung fehl statt stillschweigend ein unsicheres Pseudonym zu erzeugen.
+- Reports des `StatsService` sind typisiert: Statt loser Arrays liefern alle Report-Methoden ein `Report`-Objekt (site, from, days, name, data); `toArray()` serialisiert byte-kompatibel zum bisherigen Vertrag aus `site`, `period`, `data` und `meta`. Consumern (StatsController, Export, Tests) bleibt das JSON-Format unverändert.
+
 ### Hinzugefügt
 
 - Phase 0 Extension Points:

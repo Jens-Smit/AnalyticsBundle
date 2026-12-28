@@ -73,6 +73,26 @@ final class ConfigurationTest extends TestCase
         $this->process([['site_key' => 'blog']]);
     }
 
+    public function testEnvPlaceholderIsAcceptedForHashSecret(): void
+    {
+        $config = $this->process([[
+            'site_key' => 'blog',
+            'hash_secret' => '%env(SECRET)%',
+        ]]);
+
+        self::assertSame('%env(SECRET)%', $config['hash_secret']);
+    }
+
+    public function testEnvPlaceholderIsAcceptedForDeprecatedSaltAlias(): void
+    {
+        $config = $this->process([[
+            'site_key' => 'blog',
+            'salt' => '%env(SECRET)%',
+        ]]);
+
+        self::assertSame('%env(SECRET)%', $config['hash_secret']);
+    }
+
     public function testShortHashSecretIsRejected(): void
     {
         $this->expectException(InvalidConfigurationException::class);

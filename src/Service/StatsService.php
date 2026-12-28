@@ -64,9 +64,9 @@ final class StatsService
      * Export-Endpunkt nutzt; basis- und erweiterte Reports sind
      * dadurch identisch behandelt.
      *
-     * @return array<string, mixed>
+     * @return Report
      */
-    public function run(string $report, ?int $limit = null, int $days = 30): array
+    public function run(string $report, ?int $limit = null, int $days = 30): Report
     {
         $limit ??= 10;
 
@@ -91,73 +91,85 @@ final class StatsService
     }
 
     /**
-     * @return array<string, mixed>
+     * @return Report
      */
-    public function summary(int $days = 30): array
+    public function summary(int $days = 30): Report
     {
         return $this->run('summary', null, $days);
     }
 
     /**
-     * @return array<string, mixed>
+     * Zeitreihe mit lückenloser Tagesfolge. Fehlende Tage werden mit
+     * Nullen aufgefüllt; die Gruppierung selbst macht die Datenbank.
+     *
+     * @return Report
      */
-    public function timeseries(int $days = 30): array
+    public function timeseries(int $days = 30): Report
     {
         return $this->run('timeseries', null, $days);
     }
 
     /**
-     * @return array<string, mixed>
+     * @return Report
      */
-    public function topPages(int $limit = 10, int $days = 30): array
+    public function topPages(int $limit = 10, int $days = 30): Report
     {
         return $this->run('top-pages', $limit, $days);
     }
 
     /**
-     * @return array<string, mixed>
+     * @return Report
      */
-    public function referrers(int $limit = 10, int $days = 30): array
+    public function referrers(int $limit = 10, int $days = 30): Report
     {
         return $this->run('referrers', $limit, $days);
     }
 
     /**
-     * @return array<string, mixed>
+     * @return Report
      */
-    public function browsers(int $limit = 10, int $days = 30): array
+    public function browsers(int $limit = 10, int $days = 30): Report
     {
         return $this->run('browsers', $limit, $days);
     }
 
     /**
-     * @return array<string, mixed>
+     * @return Report
      */
-    public function devices(int $limit = 10, int $days = 30): array
+    public function devices(int $limit = 10, int $days = 30): Report
     {
         return $this->run('devices', $limit, $days);
     }
 
     /**
-     * @return array<string, mixed>
+     * Traffic-Quellen: direct, search, social, internal, referral,
+     * campaign. Alte Datensätze ohne Quelle erscheinen als unknown.
+     *
+     * @return Report
      */
-    public function sources(int $limit = 10, int $days = 30): array
+    public function sources(int $limit = 10, int $days = 30): Report
     {
         return $this->run('sources', $limit, $days);
     }
 
     /**
-     * @return array<string, mixed>
+     * Länderverteilung eines Mandanten, SQL-aggregiert. Liefert nur
+     * dann sinnvolle Einträge, wenn record_geodata aktiviert wurde;
+     * Aufrufe ohne Geodaten erscheinen als "Unbekannt".
+     *
+     * @return Report
      */
-    public function countries(int $limit = 10, int $days = 30): array
+    public function countries(int $limit = 10, int $days = 30): Report
     {
         return $this->run('countries', $limit, $days);
     }
 
     /**
-     * @return array<string, mixed>
+     * Häufigste Custom Events eines Mandanten, SQL-aggregiert.
+     *
+     * @return Report
      */
-    public function events(int $limit = 10, int $days = 30): array
+    public function events(int $limit = 10, int $days = 30): Report
     {
         return $this->run('events', $limit, $days);
     }
@@ -181,9 +193,9 @@ final class StatsService
     /**
      * @param callable():array<mixed> $callback
      *
-     * @return array<string, mixed>
+     * @return Report
      */
-    private function cached(string $report, int $days, ?int $limit, callable $callback): array
+    private function cached(string $report, int $days, ?int $limit, callable $callback): Report
     {
         $days = max($days, 1);
         $data = null;
@@ -222,24 +234,16 @@ final class StatsService
 
     /**
      * @param array<string, mixed> $data
-     *
-     * @return array<string, mixed>
      */
-    private function envelope(string $report, int $days, array $data): array
+    private function envelope(string $report, int $days, array $data): Report
     {
-        return [
-            'site' => $this->siteKey,
-            'period' => [
-                'from' => $this->startOfPeriod($days)->format('Y-m-d'),
-                'days' => $days,
-            ],
-            'data' => $data,
-            'meta' => [
-                'report' => $report,
-                'timezone' => 'UTC',
-                'visits_definition' => 'Besuchstage: Da das IP-Pseudonym tagesbezogen ist, zählt jeder Kalendertag mit Pseudonym als ein Besuch.',
-            ],
-        ];
+        return new Report(
+            $this->siteKey,
+            $this->startOfPeriod($days)->format('Y-m-d'),
+            $days,
+            $report,
+            $data,
+        );
     }
 
     private function registry(): ReportProviderRegistry

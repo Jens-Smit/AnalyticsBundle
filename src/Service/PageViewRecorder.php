@@ -53,6 +53,7 @@ class PageViewRecorder
         private readonly ?EventDispatcherInterface $eventDispatcher = null,
         private readonly ?SiteKeyResolverInterface $siteKeyResolver = null,
     ) {
+        HashSecretValidator::assertValid($this->hashSecret);
     }
 
     /**
