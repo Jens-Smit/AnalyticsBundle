@@ -39,7 +39,7 @@ final class Configuration implements ConfigurationInterface
                     ->defaultNull()
                     ->validate()
                         ->ifTrue(static fn ($v): bool => null !== $v && (!\is_string($v) || (16 > \strlen($v) && !self::isParameterReference($v))))
-                        ->thenInvalid('Das Hash-Secret muss eine nicht leere Zeichenkette mit mindestens 16 Zeichen sein. Aus Umgebungsvariable laden, nie committen und nie loggen. Platzhalter wie %env(...)% werden erst zur Laufzeit geprüft.')
+                        ->thenInvalid('Das Hash-Secret muss eine nicht leere Zeichenkette mit mindestens 16 Zeichen sein. Aus Umgebungsvariable laden, nie committen und nie loggen. Platzhalter wie %%env(...)%% werden erst zur Laufzeit geprüft.')
                     ->end()
                     ->info('Geheimer Schlüssel (HMAC-SHA256) für das tagesbezogene IP-Pseudonym. Aus Umgebungsvariable laden, nie committen; als Platzhalter ("%env(...)%") wird die Mindestlänge erst zur Laufzeit geprüft.')
                 ->end()

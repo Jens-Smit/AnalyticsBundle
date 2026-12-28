@@ -196,8 +196,8 @@ final class StatsServiceTest extends TestCase
         $summaryA = $serviceA->summary(30);
         $summaryB = $serviceB->summary(30);
 
-        self::assertSame('site-a', $summaryA['site']);
-        self::assertSame('site-b', $summaryB['site']);
+        self::assertSame('site-a', $summaryA->toArray()['site']);
+        self::assertSame('site-b', $summaryB->toArray()['site']);
     }
 
     public function testCountriesReportGroupsByCountryCode(): void

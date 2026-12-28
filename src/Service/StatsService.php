@@ -63,8 +63,6 @@ final class StatsService
      * Führt einen Report namentlich aus. Derselbe Pfad, den auch der
      * Export-Endpunkt nutzt; basis- und erweiterte Reports sind
      * dadurch identisch behandelt.
-     *
-     * @return Report
      */
     public function run(string $report, ?int $limit = null, int $days = 30): Report
     {
@@ -90,9 +88,6 @@ final class StatsService
         return $this->registry()->names();
     }
 
-    /**
-     * @return Report
-     */
     public function summary(int $days = 30): Report
     {
         return $this->run('summary', null, $days);
@@ -101,41 +96,27 @@ final class StatsService
     /**
      * Zeitreihe mit lückenloser Tagesfolge. Fehlende Tage werden mit
      * Nullen aufgefüllt; die Gruppierung selbst macht die Datenbank.
-     *
-     * @return Report
      */
     public function timeseries(int $days = 30): Report
     {
         return $this->run('timeseries', null, $days);
     }
 
-    /**
-     * @return Report
-     */
     public function topPages(int $limit = 10, int $days = 30): Report
     {
         return $this->run('top-pages', $limit, $days);
     }
 
-    /**
-     * @return Report
-     */
     public function referrers(int $limit = 10, int $days = 30): Report
     {
         return $this->run('referrers', $limit, $days);
     }
 
-    /**
-     * @return Report
-     */
     public function browsers(int $limit = 10, int $days = 30): Report
     {
         return $this->run('browsers', $limit, $days);
     }
 
-    /**
-     * @return Report
-     */
     public function devices(int $limit = 10, int $days = 30): Report
     {
         return $this->run('devices', $limit, $days);
@@ -144,8 +125,6 @@ final class StatsService
     /**
      * Traffic-Quellen: direct, search, social, internal, referral,
      * campaign. Alte Datensätze ohne Quelle erscheinen als unknown.
-     *
-     * @return Report
      */
     public function sources(int $limit = 10, int $days = 30): Report
     {
@@ -156,8 +135,6 @@ final class StatsService
      * Länderverteilung eines Mandanten, SQL-aggregiert. Liefert nur
      * dann sinnvolle Einträge, wenn record_geodata aktiviert wurde;
      * Aufrufe ohne Geodaten erscheinen als "Unbekannt".
-     *
-     * @return Report
      */
     public function countries(int $limit = 10, int $days = 30): Report
     {
@@ -166,8 +143,6 @@ final class StatsService
 
     /**
      * Häufigste Custom Events eines Mandanten, SQL-aggregiert.
-     *
-     * @return Report
      */
     public function events(int $limit = 10, int $days = 30): Report
     {
@@ -192,8 +167,6 @@ final class StatsService
 
     /**
      * @param callable():array<mixed> $callback
-     *
-     * @return Report
      */
     private function cached(string $report, int $days, ?int $limit, callable $callback): Report
     {
