@@ -220,4 +220,33 @@ final class StatsServiceTest extends TestCase
         self::assertSame('DE', $countries['data']['items'][0]['name']);
         self::assertSame(70.0, $countries['data']['items'][0]['share']);
     }
+
+    public function testRunDispatchesToRegistryProviders(): void
+    {
+        $provider = new class implements \Jenssmit\AnalyticsBundle\Report\ReportProviderInterface {
+            public function name(): string
+            {
+                return 'funnel';
+            }
+
+            public function data(\Jenssmit\AnalyticsBundle\Report\ReportQuery $query): array
+            {
+                return ['steps' => 3, 'site' => $query->siteKey, 'days' => $query->days, 'limit' => $query->limit];
+            }
+        };
+
+        $registry = new \Jenssmit\AnalyticsBundle\Report\ReportProviderRegistry([$provider]);
+        $service = new StatsService($this->repository, $this->eventRepository, 'site-a', new SystemClock(), null, 0, $registry);
+
+        self::assertTrue($service->hasReport('funnel'));
+        self::assertFalse($service->hasReport('unknown'));
+        self::assertSame(['funnel'], $service->reportNames());
+
+        $result = $service->run('funnel', 5, 7);
+
+        self::assertSame('funnel', $result['meta']['report']);
+        self::assertSame('site-a', $result['data']['site']);
+        self::assertSame(7, $result['data']['days']);
+        self::assertSame(5, $result['data']['limit']);
+    }
 }

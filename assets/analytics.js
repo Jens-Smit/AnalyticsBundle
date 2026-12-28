@@ -16,6 +16,11 @@
  *       JenssmitAnalytics.trackPageView();
  *       // Custom Events:
  *       JenssmitAnalytics.trackEvent('newsletter_signup');
+ *       // Zusatzfelder über Collector (Kernfelder bleiben geschützt,
+ *       // der Server validiert erneut hinter dem Collect-Guard):
+ *       JenssmitAnalytics.registerCollector(function (payload) {
+ *           return { locale: navigator.language };
+ *       });
  *   </script>
  *
  * Optionale Konfiguration vor dem Einbinden:
@@ -32,6 +37,38 @@
     var endpoint = config.endpoint || '/analytics/collect';
     var autoPageView = config.autoPageView === true;
     var currentPage = null;
+    var collectors = [];
+
+    function isPlainObject(value) {
+        return value !== null && typeof value === 'object' && !Array.isArray(value);
+    }
+
+    function applyCollectors(payload, protectedKeys) {
+        for (var i = 0; i < collectors.length; i += 1) {
+            var extra;
+
+            try {
+                extra = collectors[i](payload);
+            } catch (error) {
+                continue;
+            }
+
+            if (!isPlainObject(extra)) {
+                continue;
+            }
+
+            for (var key in extra) {
+                if (
+                    Object.prototype.hasOwnProperty.call(extra, key) &&
+                    protectedKeys.indexOf(key) === -1
+                ) {
+                    payload[key] = extra[key];
+                }
+            }
+        }
+
+        return payload;
+    }
 
     function privacyOptOut() {
         var dnt = global.navigator && global.navigator.doNotTrack;
@@ -88,6 +125,11 @@
                 currentPage = path;
             }
         },
+        registerCollector: function (collector) {
+            if (typeof collector === 'function') {
+                collectors.push(collector);
+            }
+        },
         trackPageView: function () {
             if (privacyOptOut()) {
                 return;
@@ -105,6 +147,8 @@
                 payload.campaign = campaign;
             }
 
+            applyCollectors(payload, ['path', 'referrer', 'campaign']);
+
             send(endpoint, payload);
         },
         trackEvent: function (name, value, category) {
@@ -121,6 +165,8 @@
             if (value !== undefined && value !== null) {
                 payload.value = value;
             }
+
+            applyCollectors(payload, ['name', 'path', 'category', 'value']);
 
             send(endpoint + '/event', payload);
         }

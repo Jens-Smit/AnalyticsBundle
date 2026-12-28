@@ -3,11 +3,13 @@
 namespace Jenssmit\AnalyticsBundle\Service;
 
 use Jenssmit\AnalyticsBundle\Entity\PageView;
+use Jenssmit\AnalyticsBundle\Event\PageViewRecordedEvent;
 use Jenssmit\AnalyticsBundle\Message\RecordPageViewMessage;
 use Jenssmit\AnalyticsBundle\Repository\PageViewRepository;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Erfassung eines Seitenaufrufs nach dem Datensparsamkeitsprinzip.
@@ -48,6 +50,8 @@ class PageViewRecorder
         private readonly bool $asyncRecording = false,
         private readonly ?GeoIpResolver $geoIpResolver = null,
         private readonly bool $recordGeodata = false,
+        private readonly ?EventDispatcherInterface $eventDispatcher = null,
+        private readonly ?SiteKeyResolverInterface $siteKeyResolver = null,
     ) {
     }
 
@@ -68,6 +72,10 @@ class PageViewRecorder
         if (!$this->privacyPolicy->allowsRecording($request)) {
             return false;
         }
+
+        $siteKey = null !== $this->siteKeyResolver
+            ? $this->siteKeyResolver->resolve($request)
+            : $this->siteKey;
 
         $userAgent = $request->headers->get('User-Agent');
 
@@ -124,7 +132,7 @@ class PageViewRecorder
 
         if ($this->asyncRecording && null !== $this->messageBus) {
             $this->messageBus->dispatch(new RecordPageViewMessage(
-                $this->siteKey,
+                $siteKey,
                 $normalizedPath,
                 $now,
                 $route,
@@ -146,8 +154,8 @@ class PageViewRecorder
             return true;
         }
 
-        $this->repository->save(PageView::create(
-            $this->siteKey,
+        $pageView = PageView::create(
+            $siteKey,
             $normalizedPath,
             $now,
             $route,
@@ -164,7 +172,13 @@ class PageViewRecorder
             $geo['country'],
             $geo['region'],
             $geo['city'],
-        ));
+        );
+
+        $this->repository->save($pageView);
+
+        if (null !== $this->eventDispatcher) {
+            $this->eventDispatcher->dispatch(new PageViewRecordedEvent($pageView));
+        }
 
         return true;
     }

@@ -97,6 +97,10 @@ jenssmit_analytics:
     # Authentifizierungsgeheimnis.
     site_key: '%env(ANALYTICS_SITE_KEY)%'
 
+    # Optional: Dienst-ID eines SiteKeyResolverInterface für einen
+    # dynamischen Site-Key pro Mandant (Standard: statischer site_key).
+    # site_key_resolver: App\Analytics\CompanySiteKeyResolver
+
     # Geheimes Hash-Secret (HMAC-SHA256, mindestens 16 Zeichen) für das
     # tagesbezogene IP-Pseudonym. Aus Umgebungsvariable laden, niemals
     # committen und niemals loggen. Der alte Name "salt" ist ein
@@ -306,6 +310,55 @@ GET /analytics/stats/export?report=top-pages&format=csv&days=30&limit=100
 ### Report-Cache (optional)
 
 Mit `report_cache_ttl > 0` werden aggregierte Ergebnisse pro Site, Report und Parameter im PSR-6-Cache (`cache.app`) vorgehalten. Der Cache-Schlüssel enthält eine Generationsnummer, die `analytics:purge --force` erhöht; veraltete Einträge laufen zusätzlich über ihre TTL ab. Betrieb ohne Cache bleibt die Standardeinstellung.
+
+## Extension Points
+
+Der Core bleibt schlank und UI-frei; Erweiterungen docken über diese fünf Punkte an, ohne den Kern umzubauen:
+
+### E1: Recording-Events
+
+Nach jedem Speichern dispatcht das Bundle Symfony-Events, die bereits normalisierten und pseudonymisierten Bestand enthalten:
+
+- `Jenssmit\AnalyticsBundle\Event\PageViewRecordedEvent` (Seitenaufruf, synchron und asynchron)
+- `Jenssmit\AnalyticsBundle\Event\AnalyticsEventRecordedEvent` (Custom Event)
+
+```php
+use Jenssmit\AnalyticsBundle\Event\PageViewRecordedEvent;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+
+#[AsEventListener]
+final class BusinesspilotSubscriber
+{
+    public function __invoke(PageViewRecordedEvent $event): void
+    {
+        // $event->pageView(): siteKey, Pfad, Quelle, Pseudonym – keine Rohdaten
+    }
+}
+```
+
+### E2: Report-Provider
+
+Reports sind nicht mehr im Controller verdrahtet: Jeder Report implementiert `ReportProviderInterface` (`name()`, `data(ReportQuery)`) und wird über den Tag `jenssmit_analytics.report_provider` registriert. Envelope (site, period, meta) und Cache bleiben beim `StatsService`; der Export-Endpunkt (`report=...`) akzeptiert automatisch alle registrierten Reports.
+
+### E3: Dynamischer Site-Key
+
+Standardmäßig gilt der statische `site_key`. Mandantenfähige Anwendungen setzen `site_key_resolver` auf einen Dienst, der `SiteKeyResolverInterface` implementiert, und leiten den Schlüssel pro Anfrage ab (z. B. aus dem Token):
+
+```yaml
+jenssmit_analytics:
+    site_key: 'default'
+    site_key_resolver: App\Analytics\CompanySiteKeyResolver
+```
+
+`resolveExplicit()` dient serverseitigen Aufzeichnungen ohne HTTP-Anfrage (z. B. Lifecycle-Events aus Payment-Webhooks); ungültige Schlüssel fallen auf den Standard zurück.
+
+### E4: SDK-Collector
+
+`JenssmitAnalytics.registerCollector(fn)` erlaubt dem SDK, validierte Zusatzfelder zum Payload beizusteuern. Kernfelder (`path`, `referrer`, `campaign`, `name`, `category`, `value`) sind geschützt; der Server validiert hinter dem Collect-Guard erneut.
+
+### E5: Payload-Enricher
+
+Enricher implementieren `PayloadEnricherInterface` (`enrich(payload, request)`) und werden über den Tag `jenssmit_analytics.payload_enricher` registriert. Sie laufen erst hinter dem `CollectRequestGuard` (Origin, Größenlimit, Content-Type, Rate-Limiting), können Kernfelder nicht überschreiben und müssen Zusatzfelder so strikt validieren wie Event-Namen (Regex, Längenlimits). Ein fehlschlagender Enricher wird übersprungen, statt den Endpunkt brachliegen zu lassen.
 
 ## Custom Events
 

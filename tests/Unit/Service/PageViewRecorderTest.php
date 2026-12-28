@@ -3,6 +3,7 @@
 namespace Jenssmit\AnalyticsBundle\Tests\Unit\Service;
 
 use Jenssmit\AnalyticsBundle\Entity\PageView;
+use Jenssmit\AnalyticsBundle\Event\PageViewRecordedEvent;
 use Jenssmit\AnalyticsBundle\Message\RecordPageViewMessage;
 use Jenssmit\AnalyticsBundle\Repository\PageViewRepository;
 use Jenssmit\AnalyticsBundle\Service\BotDetector;
@@ -65,6 +66,10 @@ final class PageViewRecorderTest extends TestCase
             $recordUserIdentifier,
             $overrides['message_bus'] ?? null,
             $overrides['async_recording'] ?? false,
+            null,
+            false,
+            $overrides['event_dispatcher'] ?? null,
+            $overrides['site_key_resolver'] ?? null,
         );
     }
 
@@ -423,5 +428,40 @@ final class PageViewRecorderTest extends TestCase
         self::assertNull($captured->getCountryCode());
         self::assertNull($captured->getRegion());
         self::assertNull($captured->getCity());
+    }
+
+    public function testRecordDispatchesPageViewRecordedEvent(): void
+    {
+        $dispatched = [];
+        $dispatcher = $this->createMock(\Symfony\Contracts\EventDispatcher\EventDispatcherInterface::class);
+        $dispatcher->method('dispatch')->willReturnCallback(
+            static function (object $event) use (&$dispatched): object {
+                $dispatched[] = $event;
+
+                return $event;
+            },
+        );
+
+        $this->createRecorder(overrides: ['event_dispatcher' => $dispatcher])->record($this->createRequest());
+
+        self::assertCount(1, $dispatched);
+        self::assertInstanceOf(PageViewRecordedEvent::class, $dispatched[0]);
+        self::assertSame('site-a', $dispatched[0]->siteKey());
+    }
+
+    public function testRecordResolvesSiteKeyPerRequest(): void
+    {
+        $captured = null;
+        $this->repository->method('save')->willReturnCallback(
+            static function (PageView $pageView) use (&$captured): void {
+                $captured = $pageView;
+            },
+        );
+
+        $resolver = $this->createMock(\Jenssmit\AnalyticsBundle\Service\SiteKeyResolverInterface::class);
+        $resolver->method('resolve')->willReturn('company-42');
+
+        self::assertTrue($this->createRecorder(overrides: ['site_key_resolver' => $resolver])->record($this->createRequest()));
+        self::assertSame('company-42', $captured->getSiteKey());
     }
 }
