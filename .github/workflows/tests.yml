@@ -76,6 +76,44 @@ jobs:
             - name: Funktionstests (Doctrine-Mapping)
               run: vendor/bin/phpunit --testsuite functional
 
+    compatibility-74:
+        name: Kompatibilität (Symfony 7.4 LTS)
+        runs-on: ubuntu-latest
+        steps:
+            - name: Repository auschecken
+              uses: actions/checkout@v4
+
+            - name: PHP einrichten
+              uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.2'
+                  coverage: none
+                  extensions: pdo_sqlite
+
+            - name: Symfony-Pakete auf 7.4 pinnen
+              run: |
+                  php -r '
+                      $data = json_decode(file_get_contents("composer.json"), true, 512, JSON_THROW_ON_ERROR);
+                      foreach (["require", "require-dev"] as $section) {
+                          foreach (array_keys($data[$section] ?? []) as $package) {
+                              if (str_starts_with($package, "symfony/")) {
+                                  $data[$section][$package] = "7.4.*";
+                              }
+                          }
+                      }
+                      file_put_contents("composer.json", json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");
+                  '
+                  composer validate
+
+            - name: Abhängigkeiten mit Symfony 7.4 installieren
+              run: composer update --with-all-dependencies --no-progress
+
+            - name: Unit-Tests
+              run: vendor/bin/phpunit --testsuite unit
+
+            - name: Funktionstests (Doctrine-Mapping)
+              run: vendor/bin/phpunit --testsuite functional
+
     quality:
         name: Qualität (PHP ${{ matrix.php-version }})
         runs-on: ubuntu-latest

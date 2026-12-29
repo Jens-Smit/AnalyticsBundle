@@ -39,7 +39,7 @@ final class StatsServiceTest extends TestCase
             ->with('site-a', self::anything())
             ->willReturn(6);
 
-        $summary = $this->createService()->summary(30);
+        $summary = $this->createService()->summary(30)->toArray();
 
         self::assertSame('site-a', $summary['site']);
         self::assertArrayHasKey('from', $summary['period']);
@@ -62,7 +62,7 @@ final class StatsServiceTest extends TestCase
                 ['day' => $today->format('Y-m-d'), 'views' => 10, 'visitors' => 6],
             ]);
 
-        $timeseries = $this->createService()->timeseries(7);
+        $timeseries = $this->createService()->timeseries(7)->toArray();
 
         self::assertCount(7, $timeseries['data']);
 
@@ -87,7 +87,7 @@ final class StatsServiceTest extends TestCase
                 ['name' => '/ueber', 'views' => 2],
             ]);
 
-        $topPages = $this->createService()->topPages(10, 30);
+        $topPages = $this->createService()->topPages(10, 30)->toArray();
 
         self::assertSame('site-a', $topPages['site']);
         self::assertSame(10, $topPages['data']['total']);
@@ -103,7 +103,7 @@ final class StatsServiceTest extends TestCase
             ->with('site-a', self::anything(), 'referrer', 10, 'Direkt')
             ->willReturn([['name' => 'Direkt', 'views' => 5]]);
 
-        $referrers = $this->createService()->referrers(10, 30);
+        $referrers = $this->createService()->referrers(10, 30)->toArray();
 
         self::assertSame('Direkt', $referrers['data']['items'][0]['name']);
         self::assertSame(100.0, $referrers['data']['items'][0]['share']);
@@ -120,7 +120,7 @@ final class StatsServiceTest extends TestCase
                 ['name' => 'direct', 'views' => 2],
             ]);
 
-        $sources = $this->createService()->sources(10, 30);
+        $sources = $this->createService()->sources(10, 30)->toArray();
 
         self::assertSame('sources', $sources['meta']['report']);
         self::assertSame('search', $sources['data']['items'][0]['name']);
@@ -137,7 +137,7 @@ final class StatsServiceTest extends TestCase
                 ['name' => 'newsletter_signup', 'category' => 'engagement', 'events' => 3],
             ]);
 
-        $events = $this->createService()->events(10, 30);
+        $events = $this->createService()->events(10, 30)->toArray();
 
         self::assertSame('events', $events['meta']['report']);
         self::assertSame(4, $events['data']['total']);
@@ -161,7 +161,7 @@ final class StatsServiceTest extends TestCase
         $first = $service->summary(30);
         $second = $service->summary(30);
 
-        self::assertSame($first, $second);
+        self::assertSame($first->toArray(), $second->toArray());
     }
 
     public function testCacheInvalidationDropsStaleEntries(): void
@@ -196,8 +196,8 @@ final class StatsServiceTest extends TestCase
         $summaryA = $serviceA->summary(30);
         $summaryB = $serviceB->summary(30);
 
-        self::assertSame('site-a', $summaryA['site']);
-        self::assertSame('site-b', $summaryB['site']);
+        self::assertSame('site-a', $summaryA->toArray()['site']);
+        self::assertSame('site-b', $summaryB->toArray()['site']);
     }
 
     public function testCountriesReportGroupsByCountryCode(): void
@@ -213,7 +213,7 @@ final class StatsServiceTest extends TestCase
             ->with('site-a', self::anything(), 'country_code', 10, 'Unbekannt')
             ->willReturn([['name' => 'DE', 'views' => 7], ['name' => 'AT', 'views' => 3]]);
 
-        $countries = $this->createService()->countries(10, 30);
+        $countries = $this->createService()->countries(10, 30)->toArray();
 
         self::assertSame('countries', $countries['meta']['report']);
         self::assertSame(10, $countries['data']['total']);
@@ -242,7 +242,7 @@ final class StatsServiceTest extends TestCase
         self::assertFalse($service->hasReport('unknown'));
         self::assertSame(['funnel'], $service->reportNames());
 
-        $result = $service->run('funnel', 5, 7);
+        $result = $service->run('funnel', 5, 7)->toArray();
 
         self::assertSame('funnel', $result['meta']['report']);
         self::assertSame('site-a', $result['data']['site']);

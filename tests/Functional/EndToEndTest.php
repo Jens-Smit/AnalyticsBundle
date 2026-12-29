@@ -43,16 +43,16 @@ final class EndToEndTest extends KernelTestCase
         self::assertTrue($recorder->record($request));
 
         $stats = $container->get(StatsService::class);
-        $summary = $stats->summary(1);
+        $summary = $stats->summary(1)->toArray();
 
         self::assertSame('test_site', $summary['site']);
         self::assertSame(1, $summary['data']['views']);
         self::assertSame(1, $summary['data']['visits']);
 
-        $topPages = $stats->topPages(10, 1);
+        $topPages = $stats->topPages(10, 1)->toArray();
         self::assertSame('/blog/ueber-uns', $topPages['data']['items'][0]['name']);
 
-        $sources = $stats->sources(10, 1);
+        $sources = $stats->sources(10, 1)->toArray();
         self::assertSame('campaign', $sources['data']['items'][0]['name']);
     }
 
@@ -80,6 +80,6 @@ final class EndToEndTest extends KernelTestCase
 
         self::assertFalse($recorder->record($botRequest));
         self::assertFalse($recorder->record($dntRequest));
-        self::assertSame(0, $container->get(StatsService::class)->summary(1)['data']['views']);
+        self::assertSame(0, $container->get(StatsService::class)->summary(1)->toArray()['data']['views']);
     }
 }
